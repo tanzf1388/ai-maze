@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Pathfinding Visualizer｜迷宮尋路演算法</title>
+  <meta name="description" content="用動畫看 BFS、DFS、A* 怎麼走迷宮，也可以自己滑動手指挑戰，再和電腦的最佳路線比一比。" />
+  <meta name="theme-color" content="#0b0f17" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32' fill='none'%3E%3Crect width='32' height='32' rx='7' fill='%23172033'/%3E%3Cpath d='M9 9H17V15H13V23H23' stroke='%2338bdf8' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='9' cy='9' r='2.6' fill='%2338bdf8'/%3E%3Ccircle cx='23' cy='23' r='2.6' fill='%2334d399'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css?v=17" />
+</head>
+<body>
+  <!-- 共用圖示 -->
+  <svg width="0" height="0" class="sprite" aria-hidden="true">
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z" fill="currentColor"/></symbol>
+    <symbol id="i-step" viewBox="0 0 24 24"><path d="M5 5v14l10-7z" fill="currentColor"/><path d="M18.5 5v14"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3L3.5 8.2"/><path d="M3.5 3.2v5h5"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8.5 5 4 9.5 8.5 14"/><path d="M4 9.5h10a5.5 5.5 0 0 1 0 11h-3"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2.5 4 14h7l-1 7.5L19.5 10h-7z"/></symbol>
+    <symbol id="i-new" viewBox="0 0 24 24"><path d="M21 12a9 9 0 0 0-15.7-6L3 8.5M3 3.5v5h5M3 12a9 9 0 0 0 15.7 6l2.3-2.5M21 20.5v-5h-5"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="M3.5 9.5H12M12 9.5v5M16.5 3.5V9.5M8 20.5v-6h8.5"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="m4 20 1-4.5L16.5 4a2 2 0 0 1 3 0l.5.5a2 2 0 0 1 0 3L8.5 19z"/><path d="m14 6.5 3.5 3.5"/></symbol>
+    <symbol id="i-rank" viewBox="0 0 24 24"><path d="M4 20.5v-7h5v7M9.5 20.5V4.5h5v16M15 20.5v-10h5v10M2.5 20.5h19"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.3 9.3a2.8 2.8 0 1 1 4 2.6c-.9.4-1.3 1-1.3 1.9M12 17v.2"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5M10.5 7.8v5.4M7.8 10.5h5.4"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 7.5 12 3.5l4.5 4M5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M12 5.5 20 17H4z" fill="currentColor"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+  </svg>
+
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <div class="app-shell" id="appShell" data-mode="ai">
+    <header class="app-header">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M8 8H17V15H12V24H24" stroke="#38bdf8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="8" cy="8" r="2.8" fill="#38bdf8"/>
+            <circle cx="24" cy="24" r="2.8" fill="#34d399"/>
+          </svg>
+        </div>
+        <h1>Pathfinding Visualizer｜迷宮尋路演算法</h1>
+      </div>
+
+      <!-- 手機：目前關卡，點一下換關 -->
+      <button type="button" class="level-chip" id="levelChip" data-open-sheet="settingsPanel" aria-haspopup="dialog">
+        <span class="level-chip-code" id="levelChipCode">#0000</span>
+        <span class="level-chip-size" id="levelChipSize">20×20</span>
+        <svg class="ic"><use href="#i-down"/></svg>
+      </button>
+
+      <div class="mode-switcher" role="group" aria-label="運作模式切換">
+        <button type="button" id="modeAiBtn" class="mode-btn active" data-mode="ai" aria-pressed="true">
+          <span class="dot dot-cyan"></span><span>演算法<span class="wide-only">實驗</span></span>
+        </button>
+        <button type="button" id="modeManualBtn" class="mode-btn" data-mode="manual" aria-pressed="false">
+          <span class="dot dot-amber"></span><span><span class="wide-only">手動挑戰</span><span class="narrow-only">自己走</span></span>
+        </button>
+      </div>
+      <button type="button" class="btn btn-ghost btn-sm help-wide" data-open-sheet="helpPanel" aria-haspopup="dialog">
+        <svg class="ic"><use href="#i-help"/></svg>說明
+      </button>
+    </header>
+
+    <main class="main-grid">
+      <section class="arena-panel card" aria-label="迷宮">
+        <div class="arena-topbar">
+          <div class="status-pill" id="statusPill">
+            <span class="pulse-dot"></span>
+            <span id="statusText" role="status">準備好了，請選擇操作方式</span>
+          </div>
+          <div class="arena-meta-group">
+            <span class="maze-meta" id="mazeMeta">尺寸：20 × 20</span>
+            <span class="maze-meta seed-pill" id="mazeSeedMeta" title="同一組關卡代碼會產生完全相同的迷宮">關卡 #0000</span>
+          </div>
+        </div>
+
+        <div class="hud-row">
+        <div class="hud-strip" id="aiHud">
+          <div class="hud-item hud-algo">
+            <span class="hud-label">目前檢視</span>
+            <span class="hud-value" id="hudAlgo">A* 搜尋演算法</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">已探索</span>
+            <span class="hud-value accent-cyan" id="hudExplored">0 格</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">步數 / 成本</span>
+            <span class="hud-value accent-emerald" id="hudPath">--</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">耗時</span>
+            <span class="hud-value accent-rose" id="hudTime">-- ms</span>
+          </div>
+        </div>
+
+        <div class="hud-strip hidden" id="manualHud">
+          <div class="hud-item">
+            <span class="hud-label">步數 / 成本</span>
+            <span class="hud-value accent-amber" id="manualSteps">0 / 0</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">時間</span>
+            <span class="hud-value accent-cyan" id="manualTimer">0.0 秒</span>
+          </div>
+          <div class="hud-item">
+            <span class="hud-label">離終點</span>
+            <span class="hud-value accent-rose" id="manualDist">-- 格</span>
+          </div>
+          <div class="hud-item hud-optimal">
+            <span class="hud-label">電腦最佳成本</span>
+            <span class="hud-value accent-emerald" id="manualOptimalHint">抵達後揭曉</span>
+          </div>
+        </div>
+        <button type="button" class="zoom-btn" id="zoomBtn" aria-pressed="false" aria-label="放大迷宮">
+            <svg class="ic"><use href="#i-zoom"/></svg><span id="zoomLabel">放大</span>
+          </button>
+        </div>
+
+        <!-- 地形編輯工具：電腦版常駐；手機版點「編輯」後取代下方操作區 -->
+        <div class="editor-toolbar" id="editorToolbar" role="group" aria-label="編輯迷宮">
+          <div class="brush-group" role="group" aria-label="選擇畫筆">
+            <button type="button" class="brush-btn brush-view active" data-brush="none" aria-pressed="true" title="只檢視；仍可直接拖曳起點與終點">檢視</button>
+            <button type="button" class="brush-btn" data-brush="wall" aria-pressed="false"><span class="swatch swatch-wall"></span>牆</button>
+            <button type="button" class="brush-btn" data-brush="ice" aria-pressed="false"><span class="swatch swatch-ice"></span>冰×2</button>
+            <button type="button" class="brush-btn" data-brush="sand" aria-pressed="false"><span class="swatch swatch-sand"></span>沙×3</button>
+            <button type="button" class="brush-btn" data-brush="swamp" aria-pressed="false"><span class="swatch swatch-swamp"></span>泥×5</button>
+            <button type="button" class="brush-btn" data-brush="water" aria-pressed="false"><span class="swatch swatch-water"></span>水×8</button>
+            <button type="button" class="brush-btn" data-brush="clear" aria-pressed="false" title="清除障礙牆與地形，並打通四周通道"><span class="swatch swatch-clear"></span>擦除</button>
+            <button type="button" class="brush-btn" data-brush="start" aria-pressed="false"><span class="swatch swatch-start"></span>起點</button>
+            <button type="button" class="brush-btn" data-brush="goal" aria-pressed="false"><span class="swatch swatch-end"></span>終點</button>
+          </div>
+          <div class="editor-actions">
+            <button type="button" id="undoBtn" class="btn-mini" disabled><svg class="ic"><use href="#i-undo"/></svg>上一步</button>
+            <button type="button" id="randomTerrainBtn" class="btn-mini" title="在通道上隨機放置冰面、沙地、泥沼與水域">隨機地形</button>
+            <button type="button" id="clearCustomBtn" class="btn-mini" title="回到這一關原本的地形（保留目前起點與終點）">還原關卡</button>
+            <button type="button" id="editDoneBtn" class="btn-mini btn-done">完成</button>
+          </div>
+        </div>
+
+        <div class="canvas-wrapper" id="canvasWrapper">
+          <canvas id="mazeCanvas" width="480" height="480" role="img" aria-label="迷宮畫面"></canvas>
+          <canvas id="loupe" class="loupe" width="132" height="132" aria-hidden="true"></canvas>
+        </div>
+
+        <div class="race-grid hidden" id="raceGrid">
+          <button type="button" class="race-card" data-race-algo="bfs">
+            <span class="race-card-head">
+              <span class="algo-cell"><span class="algo-dot algo-bfs"></span>BFS<span class="wide-only"> 廣度優先</span></span>
+              <span class="race-stat" id="raceStatBfs">準備中</span>
+            </span>
+            <span class="race-canvas-box"><canvas id="raceCanvasBfs" width="360" height="360"></canvas></span>
+            <span class="race-card-foot" id="raceFootBfs">探索 0 格</span>
+          </button>
+          <button type="button" class="race-card" data-race-algo="dfs">
+            <span class="race-card-head">
+              <span class="algo-cell"><span class="algo-dot algo-dfs"></span>DFS<span class="wide-only"> 深度優先</span></span>
+              <span class="race-stat" id="raceStatDfs">準備中</span>
+            </span>
+            <span class="race-canvas-box"><canvas id="raceCanvasDfs" width="360" height="360"></canvas></span>
+            <span class="race-card-foot" id="raceFootDfs">探索 0 格</span>
+          </button>
+          <button type="button" class="race-card" data-race-algo="astar">
+            <span class="race-card-head">
+              <span class="algo-cell"><span class="algo-dot algo-astar"></span>A*<span class="wide-only"> 搜尋演算法</span></span>
+              <span class="race-stat" id="raceStatAstar">準備中</span>
+            </span>
+            <span class="race-canvas-box"><canvas id="raceCanvasAstar" width="360" height="360"></canvas></span>
+            <span class="race-card-foot" id="raceFootAstar">探索 0 格</span>
+          </button>
+          <!-- 手機 2×2 的第四格：即時名次 -->
+          <div class="race-board" id="raceBoard" aria-label="即時名次"></div>
+        </div>
+
+        <div class="insight-bar" id="insightBar">
+          <span class="insight-tag">即時說明</span>
+          <span id="insightText"></span>
+        </div>
+
+        <div class="race-view-switch hidden" id="raceViewSwitch">
+          <button type="button" id="raceMainBtn" class="btn btn-race">暫停</button>
+          <button type="button" id="raceSkipBarBtn" class="btn btn-outline">看結果</button>
+          <button type="button" class="btn btn-outline speed-chip" data-speed-chip>速度 標準</button>
+          <label class="race-speed-inline">速度
+            <input type="range" id="raceSpeedSlider" min="1" max="100" value="50" />
+            <span id="raceSpeedBadge" class="speed-badge">標準</span>
+          </label>
+          <button type="button" id="backToSingleBtn" class="btn btn-secondary">返回</button>
+        </div>
+
+        <div class="legend-bar" id="legendBar">
+          <span class="legend-item"><span class="swatch swatch-start"></span>起點</span>
+          <span class="legend-item"><span class="swatch swatch-end"></span>終點</span>
+          <span class="legend-item"><span class="swatch swatch-wall"></span>牆</span>
+          <span class="legend-item"><span class="swatch swatch-ice"></span>冰×2</span>
+          <span class="legend-item"><span class="swatch swatch-sand"></span>沙×3</span>
+          <span class="legend-item"><span class="swatch swatch-swamp"></span>泥×5</span>
+          <span class="legend-item"><span class="swatch swatch-water"></span>水×8</span>
+          <span class="legend-item ai-only"><span class="swatch swatch-explored"></span>探索過</span>
+          <span class="legend-item ai-only"><span class="swatch swatch-frontier"></span>準備探索</span>
+          <span class="legend-item ai-only"><span class="swatch swatch-path"></span>找到的路</span>
+          <span class="legend-item manual-only"><span class="swatch swatch-player"></span>你的軌跡</span>
+          <span class="legend-item manual-only"><span class="swatch swatch-optimal"></span>電腦最佳路線</span>
+        </div>
+      </section>
+
+      <aside class="sidebar" aria-label="操作區">
+        <section class="card control-card settings-card sheet" id="settingsPanel" aria-labelledby="settingsTitle">
+          <div class="card-header">
+            <h2 id="settingsTitle">選擇關卡</h2>
+            <button type="button" class="sheet-close" data-close-sheet aria-label="關閉"><svg class="ic"><use href="#i-close"/></svg></button>
+          </div>
+
+          <div class="settings-two-col">
+            <div class="field-group">
+              <span class="field-label" id="lblSize">迷宮尺寸</span>
+              <div class="segmented" role="group" aria-labelledby="lblSize">
+                <button type="button" class="seg-btn" data-size="10">10×10</button>
+                <button type="button" class="seg-btn active" data-size="20">20×20</button>
+                <button type="button" class="seg-btn" data-size="40">40×40</button>
+              </div>
+            </div>
+            <div class="field-group">
+              <span class="field-label" id="lblPreset">關卡類型</span>
+              <div class="segmented" role="group" aria-labelledby="lblPreset">
+                <button type="button" class="preset-btn active" data-preset="random">隨機迷宮</button>
+                <button type="button" class="preset-btn" data-preset="obstacles">散落障礙</button>
+                <button type="button" class="preset-btn" data-preset="swamp">泥沼捷徑</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="seed-action-row">
+            <div class="seed-box">
+              <input type="text" id="seedInput" class="seed-input" maxlength="6" inputmode="numeric" enterkeyhint="go" autocomplete="off" placeholder="0000～9999" aria-label="關卡代碼，0000 到 9999" />
+              <button type="button" id="loadSeedBtn" class="btn btn-ghost btn-sm">載入</button>
+            </div>
+            <button type="button" id="copyShareBtn" class="btn btn-ghost btn-sm"><svg class="ic"><use href="#i-share"/></svg>分享</button>
+            <button type="button" id="generateMazeBtn" class="btn btn-secondary btn-sm"><svg class="ic"><use href="#i-new"/></svg>換新迷宮</button>
+          </div>
+          <p class="field-hint">輸入同一組代碼會得到同一張迷宮；0000 是空白地圖。分享會包含你改過的地形。</p>
+        </section>
+
+        <section class="card control-card dock" id="aiControlsPanel" aria-labelledby="aiTitle">
+          <div class="card-header"><h2 id="aiTitle">演算法控制</h2></div>
+
+          <div class="algo-list" role="group" aria-label="選擇尋路演算法">
+            <button type="button" class="algo-option" data-algo="bfs" aria-pressed="false">
+              <span class="algo-head"><span class="algo-dot algo-bfs"></span><strong>BFS<span class="wide-only"> 廣度優先</span></strong></span>
+              <span class="algo-desc">一圈一圈往外找，步數一定最少，但不會避開高成本地形。</span>
+            </button>
+            <button type="button" class="algo-option" data-algo="dfs" aria-pressed="false">
+              <span class="algo-head"><span class="algo-dot algo-dfs"></span><strong>DFS<span class="wide-only"> 深度優先</span></strong></span>
+              <span class="algo-desc">選一條路走到底，碰壁才回頭，常常繞遠路。</span>
+            </button>
+            <button type="button" class="algo-option active" data-algo="astar" aria-pressed="true">
+              <span class="algo-head"><span class="algo-dot algo-astar"></span><strong>A*<span class="wide-only"> 搜尋</span></strong></span>
+              <span class="algo-desc">同時看已走成本和離終點多遠，找到總成本最低的路。</span>
+            </button>
+          </div>
+
+          <div class="playback-row">
+            <button type="button" id="startBtn" class="btn btn-primary"><svg class="ic"><use href="#i-play"/></svg><span>開始</span></button>
+            <button type="button" id="stepBtn" class="btn btn-outline btn-icon-only" aria-label="單步前進"><svg class="ic"><use href="#i-step"/></svg><span class="wide-only">單步</span></button>
+            <button type="button" id="resetBtn" class="btn btn-outline btn-icon-only" aria-label="重設"><svg class="ic"><use href="#i-reset"/></svg><span class="wide-only">重設</span></button>
+            <button type="button" class="btn btn-outline speed-chip" data-speed-chip>速度 標準</button>
+            <button type="button" id="raceBtn" class="btn btn-race"><svg class="ic"><use href="#i-bolt"/></svg><span class="wide-only">三種演算法同時</span>競速</button>
+          </div>
+
+          <label class="speed-control">
+            <span>速度</span>
+            <input type="range" id="speedSlider" min="1" max="100" value="50" />
+            <span class="speed-badge" id="speedValue">標準</span>
+          </label>
+        </section>
+
+        <section class="card control-card dock hidden" id="manualControlsPanel" aria-labelledby="manualTitle">
+          <div class="card-header"><h2 id="manualTitle">手動挑戰</h2></div>
+          <p class="manual-tip">
+            用鍵盤 <kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 或 <kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> 走迷宮，也可以在迷宮上拖曳。踩進特殊地形會增加成本。
+          </p>
+          <div class="manual-mid-row">
+            <div class="manual-side-info">
+              <div class="best-record-bar">
+                <span>我的最佳（<span id="bestRecordSize">這一關</span>）</span>
+                <strong id="bestRecordText">尚無紀錄</strong>
+              </div>
+              <button type="button" id="manualResetBtn" class="btn btn-secondary"><svg class="ic"><use href="#i-reset"/></svg>重走這關</button>
+            </div>
+            <div class="dpad" role="group" aria-label="方向鍵，按住可連續移動">
+              <button type="button" class="dpad-btn dpad-up" data-dir="top" aria-label="向上"><svg class="ic"><use href="#i-arrow"/></svg></button>
+              <button type="button" class="dpad-btn dpad-left" data-dir="left" aria-label="向左"><svg class="ic"><use href="#i-arrow"/></svg></button>
+              <button type="button" class="dpad-btn dpad-down" data-dir="bottom" aria-label="向下"><svg class="ic"><use href="#i-arrow"/></svg></button>
+              <button type="button" class="dpad-btn dpad-right" data-dir="right" aria-label="向右"><svg class="ic"><use href="#i-arrow"/></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card control-card manual-result sheet hidden" id="manualResultCard" aria-labelledby="resultTitle">
+          <div class="card-header">
+            <div>
+              <h2 id="resultTitle">抵達終點！</h2>
+              <p class="card-subtitle" id="manualGradeText"></p>
+            </div>
+            <button type="button" class="sheet-close" data-close-sheet aria-label="關閉"><svg class="ic"><use href="#i-close"/></svg></button>
+          </div>
+          <div class="efficiency-bar-wrap">
+            <div class="efficiency-label-row"><span>路線效率</span><strong id="resEfficiency">100%</strong></div>
+            <div class="efficiency-track"><div class="efficiency-fill" id="resEfficiencyBar"></div></div>
+          </div>
+          <dl class="compare-grid">
+            <div class="compare-box"><dt>你的步數 / 成本</dt><dd class="accent-amber" id="resPlayerSteps">0</dd></div>
+            <div class="compare-box"><dt>電腦最佳</dt><dd class="accent-emerald" id="resOptimalSteps">0</dd></div>
+            <div class="compare-box"><dt>你花的時間</dt><dd class="accent-cyan" id="resPlayerTime">0</dd></div>
+            <div class="compare-box"><dt>電腦運算時間</dt><dd class="accent-rose" id="resAiTime">0</dd></div>
+          </dl>
+          <div class="result-actions">
+            <button type="button" id="toggleOptimalPathBtn" class="btn btn-secondary">看最佳路線</button>
+            <button type="button" id="resultRetryBtn" class="btn btn-outline">重走這關</button>
+            <button type="button" id="resultNextBtn" class="btn btn-primary">下一關</button>
+          </div>
+        </section>
+
+        <section class="card leaderboard-card sheet" id="leaderboardPanel" aria-labelledby="rankTitle">
+          <div class="card-header">
+            <div>
+              <h2 id="rankTitle">演算法排行榜</h2>
+              <p class="card-subtitle">依總成本排名，點一列可在大圖上看它的路線</p>
+            </div>
+            <span class="badge" id="raceStatusBadge">尚未競賽</span>
+            <button type="button" class="sheet-close" data-close-sheet aria-label="關閉"><svg class="ic"><use href="#i-close"/></svg></button>
+          </div>
+          <div class="table-wrap">
+            <table class="leaderboard-table">
+              <thead><tr><th>排名</th><th>演算法</th><th>探索</th><th>步數</th><th>總成本</th><th>運算時間</th></tr></thead>
+              <tbody id="leaderboardBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </aside>
+    </main>
+
+    <!-- 手機底部工具列 -->
+    <nav class="tabbar" aria-label="工具列">
+      <button type="button" id="tabNew"><svg class="ic"><use href="#i-new"/></svg>換一張</button>
+      <button type="button" data-open-sheet="settingsPanel" aria-haspopup="dialog"><svg class="ic"><use href="#i-map"/></svg>關卡</button>
+      <button type="button" id="tabEdit"><svg class="ic"><use href="#i-edit"/></svg>編輯</button>
+      <button type="button" class="ai-only" data-open-sheet="leaderboardPanel" aria-haspopup="dialog"><svg class="ic"><use href="#i-rank"/></svg>排行</button>
+      <button type="button" data-open-sheet="helpPanel" aria-haspopup="dialog"><svg class="ic"><use href="#i-help"/></svg>說明</button>
+    </nav>
+
+  <section class="card sheet help-sheet" id="helpPanel" aria-labelledby="helpTitle">
+    <div class="card-header">
+      <h2 id="helpTitle">怎麼玩</h2>
+      <button type="button" class="sheet-close" data-close-sheet aria-label="關閉"><svg class="ic"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="help-body">
+      <h3>自己走</h3>
+      <ul>
+        <li><b>滑一下</b>：往那個方向走，到岔路或地形改變時自動停下。</li>
+        <li><b>滑出去後按住</b>：一直往前走；手指不用離開，直接轉向就能轉彎。</li>
+        <li><b>方向鍵</b>：點一下走一格，按住連續走。鍵盤方向鍵與 WASD 也可以。</li>
+      </ul>
+      <h3>看演算法走</h3>
+      <ul>
+        <li>選 BFS、DFS 或 A*，按<b>開始</b>；按<b>單步</b>可以一格一格看它怎麼想。</li>
+        <li>按<b>競速</b>讓三種同時跑，結束後點任一張小圖可放大看。</li>
+      </ul>
+      <h3>放大與編輯</h3>
+      <ul>
+        <li>兩指縮放迷宮，或點迷宮右下角的放大鈕。</li>
+        <li>在演算法模式可以直接<b>拖曳起點、終點</b>到新位置。</li>
+        <li>點<b>編輯</b>後選畫筆，用手指畫出牆或地形；畫錯按<b>上一步</b>。</li>
+      </ul>
+      <h3>圖例與地形成本</h3>
+      <div class="legend-bar help-legend">
+        <span class="legend-item"><span class="swatch swatch-start"></span>起點</span>
+        <span class="legend-item"><span class="swatch swatch-end"></span>終點</span>
+        <span class="legend-item"><span class="swatch swatch-wall"></span>牆（不能走）</span>
+        <span class="legend-item"><span class="swatch swatch-ice"></span>冰面 2</span>
+        <span class="legend-item"><span class="swatch swatch-sand"></span>沙地 3</span>
+        <span class="legend-item"><span class="swatch swatch-swamp"></span>泥沼 5</span>
+        <span class="legend-item"><span class="swatch swatch-water"></span>水域 8</span>
+        <span class="legend-item"><span class="swatch swatch-explored"></span>探索過</span>
+        <span class="legend-item"><span class="swatch swatch-frontier"></span>準備探索</span>
+        <span class="legend-item"><span class="swatch swatch-path"></span>找到的路</span>
+        <span class="legend-item"><span class="swatch swatch-player"></span>你的軌跡</span>
+        <span class="legend-item"><span class="swatch swatch-optimal"></span>電腦最佳路線</span>
+      </div>
+      <p class="help-note">一般道路每格成本 1。最佳紀錄只存在你的瀏覽器裡，不會上傳，清除瀏覽資料就會一併刪除。</p>
+      <p class="help-note"><a href="https://github.com/tanzf1388/ai-maze" target="_blank" rel="noopener">在 GitHub 上看原始碼或回報問題</a></p>
+    </div>
+  </section>
+
+  <div class="backdrop" id="backdrop"></div>
+  </div>
+
+  <div class="toast" id="toast" role="status"><span id="toastText"></span><button type="button" id="toastAction" class="hidden">復原</button></div>
+
+  <script src="app.js?v=17"></script>
+</body>
+</html>
